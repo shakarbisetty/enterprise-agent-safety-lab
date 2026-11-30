@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Enterprise Agent Safety Lab</title>
+<style>
+:root{font-family:system-ui,Segoe UI,sans-serif;color:#172033;background:#f4f6fa}body{max-width:1050px;margin:32px auto;padding:0 18px}h1{margin-bottom:4px}.muted{color:#58657a}.panel{background:white;border:1px solid #dce2ec;border-radius:12px;padding:18px;margin:18px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-weight:600;margin:10px 0 4px}input,textarea,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #bdc7d7;border-radius:7px}button{padding:10px 14px;border:0;border-radius:7px;background:#194e91;color:white;font-weight:650;cursor:pointer;margin:8px 6px 0 0}button.reject{background:#9b2c2c}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101827;color:#e7edf7;padding:12px;border-radius:8px;max-height:330px;overflow:auto}.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#fff1c2}.row{border-top:1px solid #e5e9f0;padding:12px 0}.notice{background:#fff8e5;border-left:4px solid #d69e2e;padding:10px}.ok{color:#147344}.bad{color:#a02d2d}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<h1>Enterprise Agent Safety Lab</h1><p class="muted">Synthetic change workflow · approval-gated execution · local demonstration only</p>
+<div class="notice"><b>Research demonstrator only.</b> No SAP, ServiceNow, MuleSoft or external enterprise systems are contacted. Reviewer identity is simulated and is not production authentication.</div>
+<div class="grid"><section class="panel"><h2>1. Agent proposal</h2>
+<label>Summary</label><input id="summary" value="Update synthetic application configuration">
+<label>Target</label><input id="target" value="mock-change-system">
+<label>Operation</label><select id="operation"><option>update</option><option>create</option><option>close</option></select>
+<label>Parameters (JSON)</label><textarea id="params" rows="4">{"change_id":"CHG-DEMO-001","risk":"medium"}</textarea>
+<button onclick="propose()">Submit proposal</button><p id="proposalMsg" class="muted"></p></section>
+<section class="panel"><h2>2. Human approval</h2><p class="muted">Select a pending proposal. Demo reviewer: <b>demo-reviewer</b> · role: <b>change-approver</b>.</p>
+<label>Approval ID</label><input id="approvalId" placeholder="APR-…">
+<label>Reviewer comment</label><textarea id="comment" rows="2">Reviewed synthetic change.</textarea>
+<button onclick="decide('APPROVE')">Approve</button><button class="reject" onclick="decide('REJECT')">Reject</button>
+<button onclick="executeAction()">Execute approved action</button><p id="decisionMsg" class="muted"></p></section></div>
+<section class="panel"><h2>3. Workflow records</h2><button onclick="refresh()">Refresh approvals</button><button onclick="audit()">Verify audit chain</button><div id="records"></div><h3>Audit output</h3><pre id="auditOut">No audit query yet.</pre></section>
+<script>
+async function api(path,method='GET',body=null,headers={}){const opts={method,headers:{...headers}};if(body!==null){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}const r=await fetch(path,opts);const data=await r.json();if(!r.ok)throw new Error(data.error||r.statusText);return data}
+async function propose(){try{const params=JSON.parse(document.getElementById('params').value);const a=await api('/api/proposals','POST',{summary:val('summary'),target:val('target'),operation:val('operation'),parameters:params});document.getElementById('approvalId').value=a.approval_id;msg('proposalMsg','Created '+a.approval_id+' · execution is blocked pending approval');await refresh()}catch(e){msg('proposalMsg',e.message,true)}}
+function val(id){return document.getElementById(id).value}function msg(id,t,bad=false){const e=document.getElementById(id);e.textContent=t;e.className=bad?'bad':'muted'}
+async function decide(decision){try{const a=await api('/api/approvals/'+encodeURIComponent(val('approvalId'))+'/decision','POST',{decision,comment:val('comment')},{'X-Demo-Reviewer':'demo-reviewer','X-Demo-Role':'change-approver'});msg('decisionMsg',a.status+' by '+a.reviewer);await refresh()}catch(e){msg('decisionMsg',e.message,true)}}
+async function executeAction(){try{const a=await api('/api/approvals/'+encodeURIComponent(val('approvalId'))+'/execute','POST',{});msg('decisionMsg',a.status+' · '+a.execution_id);await refresh()}catch(e){msg('decisionMsg',e.message,true)}}
+async function refresh(){try{const list=await api('/api/approvals');document.getElementById('records').innerHTML=list.map(a=>`<div class="row"><b>${esc(a.approval_id)}</b> <span class="pill">${esc(a.status)}</span><br>${esc(a.action.summary)}<br><small class="muted">Digest: ${esc(a.action_digest)}</small></div>`).join('')||'<p class="muted">No proposals yet.</p>'}catch(e){msg('proposalMsg',e.message,true)}}
+async function audit(){try{const a=await api('/api/audit');document.getElementById('auditOut').textContent='Hash chain valid: '+a.valid+'
+
+'+JSON.stringify(a.events,null,2)}catch(e){document.getElementById('auditOut').textContent=e.message}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}refresh();
+</script></body></html>
