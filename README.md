@@ -1,40 +1,57 @@
 # Enterprise Agent Safety Lab
 
-A small, independently written reference implementation for studying **human oversight and controlled execution in autonomous enterprise-agent workflows**.
+A small, independently written reference implementation for studying **human oversight, deterministic policy checks and runtime-enforced execution** in autonomous enterprise-agent workflows.
 
-It demonstrates a synthetic change-management workflow in which an agent proposes an action, execution remains blocked while approval is pending, a human reviewer approves or rejects the exact proposed action, and the workflow can execute only after a valid approval.
+Version 2 incrementally strengthens the original synthetic demonstrator. An agent proposes a JSON action; a deterministic allowlist policy checks it; a human reviewer approves or rejects the exact action; and a single execution gate rechecks policy and approval integrity before invoking the synthetic adapter.
 
-> **Important scope and provenance**: This repository is a new, synthetic research demonstrator. It is not the source code of any employer or client system, is not a copy of a confidential implementation, and does not connect to SAP, ServiceNow, MuleSoft, or any real enterprise environment. All names, records, data, APIs and execution adapters in this repository are illustrative. The project is intended to showcase general engineering concepts and support reproducible experiments. Review your employer's IP, confidentiality and open-source policies before publishing any related descriptions of professional work.
+> **Important scope and provenance**: This repository is an independent, synthetic research demonstrator. It is not the source code of any employer or client system, is not a copy of a confidential implementation, and does not connect to SAP, ServiceNow, MuleSoft, or any real enterprise environment. All names, records, APIs and execution adapters are illustrative. Review employer IP, confidentiality and open-source policies before publishing related descriptions of professional work.
+
+## Version 2 changes
+
+- Deterministic target and operation allowlists; all accepted proposals still require human approval.
+- JSON-only action validation and detached copies at the API/domain boundary.
+- Approval records retain both the proposal digest and the digest explicitly approved by the reviewer.
+- Policy and digest are rechecked immediately before execution.
+- A single runtime execution gate claims the action before calling the executor.
+- Concurrent execution attempts are serialised in this single-process implementation; only one reaches the executor.
+- Executor failures become terminal `FAILED` states; the demonstrator does not silently retry a potentially ambiguous side effect.
+- Additional tests cover allowlist denials, input mutation, concurrent execution, executor call counts and failure handling.
 
 ## What it demonstrates
 
-- Agent-proposed actions represented as immutable JSON payloads.
-- An approval record bound to a SHA-256 digest of the proposed action.
-- A pending state that blocks execution.
-- Reviewer-role checks for approve/reject decisions (demo identity supplied through a request header; **not production authentication**).
-- Atomic state transitions protected by a process lock.
-- Rejection, expiry, replay prevention and duplicate execution protection.
-- An append-only in-memory event trail with event hashes for tamper-evidence experiments (not durable or independently tamper-proof storage).
-- A simple browser UI for submitting a synthetic change and approving/rejecting it.
-- Unit and integration tests for important safety properties.
+- Agent-proposed actions represented as canonical JSON payloads.
+- Deterministic policy checks for allowed target and operation.
+- Human approval bound to a SHA-256 digest of the exact proposed action.
+- Execution blocked while approval is pending, rejected or expired.
+- A reviewer-role check (demo identity supplied through request headers; **not production authentication**).
+- Atomic state transitions protected by a process-local lock.
+- One execution gate that rechecks policy and both action digests before invoking the synthetic executor.
+- Duplicate execution prevention within one process.
+- An append-only in-memory event trail with hash links for tamper-detection experiments (not durable or independently tamper-proof storage).
+- Browser UI for submitting synthetic proposals and approving/rejecting them.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    A[Demo agent / user] --> B[Workflow API]
-    B --> C[Policy gate]
-    C --> D[Approval record + action digest]
+    A[Agent proposal] --> B[Input validation]
+    B --> C[Deterministic allowlist policy]
+    C -->|Allowed| D[Pending approval record + proposal digest]
+    C -->|Denied| X[Reject proposal]
     D --> E[Human reviewer UI]
-    E --> F{Decision}
-    F -->|Approve| G[Approval state transition]
-    F -->|Reject| H[Rejected / terminal]
-    G --> I[Execution gate]
-    I --> J[Synthetic enterprise adapter]
-    J --> K[Execution result]
-    B --> L[Audit event chain]
-    E --> L
-    I --> L
+    E --> F{Approve or reject}
+    F -->|Reject| G[REJECTED terminal state]
+    F -->|Approve| H[Store approved action digest]
+    H --> I[Runtime execution gate]
+    I --> J[Recheck policy + exact action digest + state]
+    J -->|Invalid| K[Block execution]
+    J -->|Valid| L[Atomic execution claim]
+    L --> M[Synthetic executor]
+    M --> N[Execution result]
+    B -.-> O[Hash-linked audit events]
+    E -.-> O
+    I -.-> O
+    M -.-> O
 ```
 
 ## Quick start
@@ -47,24 +64,12 @@ python -m src.server
 
 Open <http://127.0.0.1:8080>. The browser UI lets you submit a synthetic change, inspect its pending approval, and approve or reject it. The demo reviewer identity is `demo-reviewer` with role `change-approver`.
 
-For local API use:
+The synthetic policy currently permits only:
 
-```bash
-# Create a pending action
-curl -s -X POST http://127.0.0.1:8080/api/proposals \
-  -H 'Content-Type: application/json' \
-  -d '{"summary":"Update synthetic application configuration","target":"mock-change-system","operation":"update","parameters":{"change_id":"CHG-DEMO-001","risk":"medium"}}'
+- Target: `mock-change-system`
+- Operations: `create`, `update`, `close`
 
-# Use the returned approval_id to approve (replace ID)
-curl -s -X POST http://127.0.0.1:8080/api/approvals/APPROVAL_ID/decision \
-  -H 'Content-Type: application/json' \
-  -H 'X-Demo-Reviewer: demo-reviewer' \
-  -H 'X-Demo-Role: change-approver' \
-  -d '{"decision":"APPROVE","comment":"Reviewed synthetic change"}'
-
-# Execute only after approval
-curl -s -X POST http://127.0.0.1:8080/api/approvals/APPROVAL_ID/execute
-```
+Every accepted proposal requires human approval. These defaults are intentionally narrow for the research demo.
 
 ## Run tests
 
@@ -72,38 +77,41 @@ curl -s -X POST http://127.0.0.1:8080/api/approvals/APPROVAL_ID/execute
 python -m unittest discover -s tests -v
 ```
 
+Version 2 baseline: **18 automated tests** covering approval gating, policy denials, action integrity, input isolation, concurrency, executor invocation, failure handling and audit-chain verification. These are local unit tests, not an independent security certification.
+
 ## Safety properties and limitations
 
 | Property | Demonstrator behaviour | Limitation |
 |---|---|---|
-| No execution while pending | Execution endpoint requires `APPROVED` | Single-process in-memory state |
-| Action integrity | Approval binds to SHA-256 of canonical action JSON; execution rechecks digest | Does not provide a signed external approval receipt |
-| Reviewer role | Decision endpoint checks demo role header | Header is spoofable; replace with enterprise SSO/OIDC and server-side authorisation |
-| Single decision | Only `PENDING` can transition | Lock is process-local; distributed deployment needs transactional storage/compare-and-swap |
-| Expiry | Approval expires after configured TTL | No escalation workflow |
-| Replay prevention | Terminal decisions and completed executions cannot be repeated | Persistent idempotency store required in production |
-| Audit | Hash-linked events | In-memory; an attacker with process access can rewrite it |
+| Default-deny policy | Only configured target/operation pairs are accepted | Allowlist is in-process configuration, not a centrally governed policy service |
+| No execution while pending | Execution gate accepts only APPROVED | Single process and in-memory state |
+| Exact-action approval | Reviewer decision records the approved action digest; gate recomputes it | SHA-256 digest is not a digital signature or proof of reviewer identity |
+| Input isolation | JSON payload is copied before storage and returned as snapshots | In-process code with direct memory access can still alter internal state |
+| Reviewer role | Decision requires `change-approver` | Header is spoofable; replace with enterprise SSO/OIDC and server-side authorisation |
+| Single execution claim | Lock protects claim and executor call within one process | Does not provide distributed locking or exactly-once downstream effects |
+| Executor failure | State becomes FAILED; no automatic retry | Real systems need reconciliation for ambiguous downstream outcomes |
+| Expiry | Pending approval expires after configured TTL | No escalation or renewal workflow |
+| Audit | Hash-linked events detect accidental/simple tampering | In-memory; an attacker with process access can rewrite the entire chain |
 | Execution | Synthetic adapter only | No real enterprise side effects or connectors |
 
 This is a teaching and research prototype, **not production-ready security software**.
 
 ## Research directions
 
-1. Does binding an approval to an immutable action reduce post-approval action substitution?
-2. How do expiry, rejection and replay controls affect task completion and latency?
-3. Can audit evidence support reliable reconstruction of agent intent, human decision and executed action?
-4. How do concurrent decisions and retries affect exactly-once or at-most-once execution claims?
-5. How should an agent behave when approval is pending, rejected, expired or unavailable?
+1. Does a deterministic allowlist plus approval-bound action digest reduce unsafe tool execution compared with approval-status-only control?
+2. How effectively does a single runtime gate prevent execution while pending, rejected, expired or altered?
+3. How do concurrency, retries and executor failures affect at-most-once invocation and workflow recovery?
+4. What audit evidence is sufficient to reconstruct proposal, policy decision, human decision and execution?
 
-See [research protocol](docs/RESEARCH_PROTOCOL.md), [threat model](docs/THREAT_MODEL.md), and [control mapping](docs/CONTROL_MAPPING.md).
+See [Version 2 implementation plan](docs/V2_IMPLEMENTATION_PLAN.md), [research protocol](docs/RESEARCH_PROTOCOL.md), [threat model](docs/THREAT_MODEL.md), and [control mapping](docs/CONTROL_MAPPING.md).
 
 ## Repository structure
 
 ```text
-src/       Standard-library workflow service and state model
+src/       Standard-library workflow service, policy engine and execution gate
 web/       Browser demonstration UI
- tests/    Automated safety-property tests
-docs/      Architecture, threat model, protocol and controls
+tests/     Automated safety-property tests
+docs/      Architecture, threat model, protocol, controls and V2 plan
 ```
 
 ## License

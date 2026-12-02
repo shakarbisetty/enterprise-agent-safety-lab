@@ -1,6 +1,7 @@
 """HTTP server and static UI for the local synthetic demonstrator."""
 from __future__ import annotations
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -73,8 +74,10 @@ class Handler(BaseHTTPRequestHandler):
         print("[http] " + fmt % args)
 
 if __name__ == "__main__":
-    server = ThreadingHTTPServer(("127.0.0.1", 8080), Handler)
-    print("Enterprise Agent Safety Lab: http://127.0.0.1:8080")
+    host = os.environ.get("EASL_HOST", "127.0.0.1")
+    port = int(os.environ.get("EASL_PORT", "8080"))
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"Enterprise Agent Safety Lab: http://{host}:{port}")
     print("Local-only synthetic demo. Ctrl+C to stop.")
     try:
         server.serve_forever()
