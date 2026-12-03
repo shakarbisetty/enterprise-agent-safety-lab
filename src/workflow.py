@@ -61,8 +61,18 @@ class PolicyEngine:
     """Deterministic allowlist policy for the synthetic research environment."""
     def __init__(self, allowed_targets: set[str] | None = None,
                  allowed_operations: set[str] | None = None):
-        self.allowed_targets = allowed_targets or {"mock-change-system"}
-        self.allowed_operations = allowed_operations or {"create", "update", "close"}
+        # Distinguish an omitted policy (use safe demo defaults) from an
+        # explicitly empty allowlist (deny all).
+        self.allowed_targets = (
+            {"mock-change-system"}
+            if allowed_targets is None
+            else set(allowed_targets)
+        )
+        self.allowed_operations = (
+            {"create", "update", "close"}
+            if allowed_operations is None
+            else set(allowed_operations)
+        )
 
     def validate(self, action: dict[str, Any]) -> None:
         if not isinstance(action, dict):
@@ -153,11 +163,20 @@ class WorkflowStore:
             return self._snapshot(approval)
 
     def _expire_if_needed(self, approval: Approval):
-        if approval.status == "PENDING" and time.time() >= approval.expires_at:
+        # Approval is time-bound even after a reviewer has approved it.
+        # An expired approval must never reach the execution gate.
+        if (
+            approval.status in {"PENDING", "APPROVED"}
+            and time.time() >= approval.expires_at
+        ):
             approval.status = "EXPIRED"
             approval.decision = "EXPIRED"
             approval.decided_at = time.time()
-            self._event("APPROVAL_EXPIRED", approval, {})
+            self._event(
+                "APPROVAL_EXPIRED",
+                approval,
+                {"reason": "Approval expired before execution"},
+            )
 
     def decide(self, approval_id: str, decision: str, reviewer: str,
                role: str, comment: str = "") -> Approval:
