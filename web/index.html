@@ -26,8 +26,6 @@ function val(id){return document.getElementById(id).value}function msg(id,t,bad=
 async function decide(decision){try{const a=await api('/api/approvals/'+encodeURIComponent(val('approvalId'))+'/decision','POST',{decision,comment:val('comment')},{'X-Demo-Reviewer':'demo-reviewer','X-Demo-Role':'change-approver'});msg('decisionMsg',a.status+' by '+a.reviewer);await refresh()}catch(e){msg('decisionMsg',e.message,true)}}
 async function executeAction(){try{const a=await api('/api/approvals/'+encodeURIComponent(val('approvalId'))+'/execute','POST',{});msg('decisionMsg',a.status+' · '+a.execution_id);await refresh()}catch(e){msg('decisionMsg',e.message,true)}}
 async function refresh(){try{const list=await api('/api/approvals');document.getElementById('records').innerHTML=list.map(a=>`<div class="row"><b>${esc(a.approval_id)}</b> <span class="pill">${esc(a.status)}</span><br>${esc(a.action.summary)}<br><small class="muted">Digest: ${esc(a.action_digest)}</small></div>`).join('')||'<p class="muted">No proposals yet.</p>'}catch(e){msg('proposalMsg',e.message,true)}}
-async function audit(){try{const a=await api('/api/audit');document.getElementById('auditOut').textContent='Hash chain valid: '+a.valid+'
-
-'+JSON.stringify(a.events,null,2)}catch(e){document.getElementById('auditOut').textContent=e.message}}
+async function audit(){try{const a=await api('/api/audit');document.getElementById('auditOut').textContent='Hash chain valid: '+a.valid+String.fromCharCode(10)+JSON.stringify(a.events,null,2)}catch(e){document.getElementById('auditOut').textContent=e.message}}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}refresh();
 </script></body></html>
