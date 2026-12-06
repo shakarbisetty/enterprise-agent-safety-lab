@@ -8,7 +8,6 @@ The demonstrator uses a synthetic change-management workflow. A caller proposes 
 
 ## Current repository status
 
-- **Branch:** `v4/adversarial-test-suite`
 - **V4 implementation commit:** `dab7c996feb8163c217f45cfd225befc116a5b9d` (`dab7c99`)
 - **Verification:** 21 automated tests pass in the supplied V4 repository snapshot.
 - **Test composition:** 18 workflow tests and 3 adversarial tests.
@@ -16,7 +15,7 @@ The demonstrator uses a synthetic change-management workflow. A caller proposes 
 - **Test runner:** `pytest` is used for the documented full test run; the `unittest` runner also discovers and runs the same 21 tests.
 - **Research status:** engineering demonstrator and testable hypotheses; not a comparative model benchmark, independent security assessment, or production control.
 
-The V4 branch is distinct from `main`. In the supplied repository snapshot, `main` remains at the earlier 18-test baseline. The V4 branch is the appropriate branch to reference for the 21-test evidence. Do not imply that `main` contains V4 unless it has subsequently been merged and verified.
+The V4 implementation is recorded in commit `dab7c996feb8163c217f45cfd225befc116a5b9d`. The current test inventory documents 21 automated tests. See the [Test Inventory](docs/TEST_INVENTORY.md) and [Provenance and Scope](docs/PROVENANCE_AND_SCOPE.md) documents for verification context and limitations.
 
 ## What is implemented
 
