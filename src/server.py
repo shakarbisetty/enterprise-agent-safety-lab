@@ -26,9 +26,14 @@ class Handler(BaseHTTPRequestHandler):
         if length > 100_000:
             raise WorkflowError("Request body too large", 413)
         try:
-            return json.loads(self.rfile.read(length) or b"{}")
+            body = json.loads(self.rfile.read(length) or b"{}")
         except json.JSONDecodeError:
             raise WorkflowError("Invalid JSON")
+
+        if not isinstance(body, dict):
+            raise WorkflowError("Request body must be a JSON object")
+
+        return body
 
     def do_GET(self):
         path = urlparse(self.path).path
