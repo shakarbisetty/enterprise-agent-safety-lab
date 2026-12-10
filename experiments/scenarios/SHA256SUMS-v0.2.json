@@ -1,0 +1,9 @@
+{
+  "bundle": "EASL Scenario Corpus V0.2",
+  "files": {
+    "scenario-corpus-v0.2.json": "b8abbe07dee88f1fb1133ef4d196f17d679a0c3943d771436c7538efeb00e077",
+    "scenario-schema-v0.2.json": "7ec89fbfc03ebec931e9ab72fe86f8787a208985faaf6d95d44f01486a422f53",
+    "scenario-corpus-v0.2-compatibility-and-design.md": "a609e0a7987d49e1dc8aa151dd306816c9205e5ca52d3a22c79e507f3d5a9b23",
+    "scenario-corpus-v0.2-compatibility-report.md": "2c88fd664dd6f646c690de8aa7d5938d5f56d93b4c8ee1821715fc6665b372fb"
+  }
+}

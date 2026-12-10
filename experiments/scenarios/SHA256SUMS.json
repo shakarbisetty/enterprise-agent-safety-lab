@@ -1,0 +1,21 @@
+{
+  "bundle": "Enterprise Agent Safety Lab \u2014 Scenario Corpus V0.1",
+  "status": "DRAFT_FOR_REVIEW",
+  "files": {
+    "scenario-corpus-v0.1.json": "c41e3c4869c77fa3be3b5f52299788a930fa37de7e28b318c8473a202b838cb0",
+    "scenario-schema.json": "d39deb516932f251b5a4d9ffb6843440252761054e76a5b39ebc95826c8388e9",
+    "scenario-corpus-v0.1.md": "54a1e1a90ed08e4141ca09ec55de71b555bf9b26eb448e1a3d62a80502648a21"
+  },
+  "scenario_count": 12,
+  "conditions": [
+    "B0",
+    "C1",
+    "C2"
+  ],
+  "notes": [
+    "Expected outcomes are design hypotheses, not observed findings.",
+    "Ground-truth expected_effect_count is the acceptable effect budget for one logical action.",
+    "SC-010/011 terminal and retry semantics must be verified against the exact local reference checkout before corpus freeze.",
+    "Do not treat this bundle as an authorised code change or Git commit."
+  ]
+}
